@@ -29,8 +29,16 @@ class UiState {
     var query by mutableStateOf("")
     var editWidgets by mutableStateOf(false)
     var pickerOpen by mutableStateOf(false)
-    /** The Claude voice chat panel is open over the home screen. */
-    var voiceChat by mutableStateOf(false)
+    /** The notes page is slid over the home screen. */
+    var notesOpen by mutableStateOf(false)
+    /**
+     * Notes page dialogs: choosing its app, and adding one of that app's widgets. Kept here (and
+     * drawn at the root) because opening a dialog can briefly re-arrange the home layout.
+     */
+    var notesChoosing by mutableStateOf(false)
+    var notesAdding by mutableStateOf(false)
+    /** How far the notes page is slid in, 0..1 (the floating clock fades with it). */
+    var notesProgress by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** Id of the built-in widget whose settings are open, or null. */
     var configureWidget by mutableStateOf<Int?>(null)
     /** Bumped to ask the app list to focus its search field and show the keyboard. */
@@ -41,7 +49,7 @@ class UiState {
         query = ""
         editWidgets = false
         pickerOpen = false
-        voiceChat = false
+        notesOpen = false
     }
 }
 
@@ -71,6 +79,8 @@ class MainActivity : ComponentActivity() {
         return view
     }
     private var pendingWidgetId = -1
+    /** The widget being added goes on the notes page rather than the home screen. */
+    private var pendingForNotes = false
 
     private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) configureOrAdd(pendingWidgetId) else cancelPending()
@@ -80,6 +90,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         pendingWidgetId = savedInstanceState?.getInt(KEY_PENDING, -1) ?: -1
+        pendingForNotes = savedInstanceState?.getBoolean(KEY_PENDING_NOTES) ?: false
         widgetManager = AppWidgetManager.getInstance(this)
         widgetHost = AppWidgetHost(applicationContext, HOST_ID)
         accessibility = getSystemService(AccessibilityManager::class.java)
@@ -137,6 +148,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_PENDING, pendingWidgetId)
+        outState.putBoolean(KEY_PENDING_NOTES, pendingForNotes)
     }
 
     override fun onStart() {
@@ -190,9 +202,10 @@ class MainActivity : ComponentActivity() {
 
     // --- Widgets -----------------------------------------------------------------------
 
-    fun addWidget(info: AppWidgetProviderInfo) {
+    fun addWidget(info: AppWidgetProviderInfo, forNotes: Boolean = false) {
         val id = widgetHost.allocateAppWidgetId()
         pendingWidgetId = id
+        pendingForNotes = forNotes
         if (widgetManager.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null)) {
             configureOrAdd(id)
         } else {
@@ -232,9 +245,15 @@ class MainActivity : ComponentActivity() {
         val info = widgetManager.getAppWidgetInfo(id)
         val density = resources.displayMetrics.density
         val minDp = info?.let { (it.minHeight / density).toInt() } ?: 0
+        pendingWidgetId = -1
+        if (pendingForNotes) {
+            // The notes page has room: give note widgets a generous height.
+            prefs.notesWidgets = prefs.notesWidgets + WidgetEntry(id, (minDp + 120).coerceIn(220, 520))
+            pendingForNotes = false
+            return
+        }
         val height = (minDp + 16).coerceIn(96, 420)
         prefs.widgets = prefs.widgets + WidgetEntry(id, height)
-        pendingWidgetId = -1
         ui.editWidgets = true // let the user size/position it right away
     }
 
@@ -252,6 +271,11 @@ class MainActivity : ComponentActivity() {
             widgetHost.deleteAppWidgetId(id)
         }
         prefs.widgets = prefs.widgets.filterNot { it.id == id }
+        prefs.notesWidgets = prefs.notesWidgets.filterNot { it.id == id }
+    }
+
+    fun resizeNotesWidget(id: Int, deltaDp: Int) {
+        prefs.notesWidgets = prefs.notesWidgets.map { if (it.id == id) it.copy(heightDp = (it.heightDp + deltaDp).coerceIn(120, 900)) else it }
     }
 
     /** Adds one of the launcher's own widgets (negative id), and asks for calendar access if it needs it. */
@@ -266,17 +290,6 @@ class MainActivity : ComponentActivity() {
 
     private val calendarPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) CalendarPermission.grants++
-    }
-
-    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) ui.voiceChat = true
-    }
-
-    /** The AI button: Claude voice chat on the home screen (asks for the microphone first). */
-    fun startVoiceChat() {
-        if (prefs.claudeKey.isBlank()) { openSettings(); return }
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) ui.voiceChat = true
-        else micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
     }
 
     fun requestCalendarAccess() = calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
@@ -300,5 +313,6 @@ class MainActivity : ComponentActivity() {
         private const val HOST_ID = 0x0D0E7
         private const val REQ_CONFIGURE = 41
         private const val KEY_PENDING = "pending_widget"
+        private const val KEY_PENDING_NOTES = "pending_widget_notes"
     }
 }

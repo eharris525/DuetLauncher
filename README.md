@@ -35,10 +35,13 @@ A minimal, list-based Android home screen built for the Surface Duo 2's two scre
 - **Fonts:** pick a built-in Android font or load your own .ttf / .otf (Settings → Font).
 - **App menu:** long-press an app for its shortcuts (e.g. "New chat"), which screen to open it
   on, and buttons to favorite, reorder, hide, open App info or uninstall. Search sits at the top of the list.
-- **AI button:** the sparkle on the clock starts a voice chat with the AI app you choose, or with
-  Claude right on the home screen (bring your own API key from console.anthropic.com).
+- **AI button:** the sparkle on the clock starts a voice chat with the AI app you choose
+  (Gemini, ChatGPT, Copilot…), or the phone's default assistant.
 - **Music widget:** shows what's playing, with controls and a seek bar.
-- **Google feed:** swipe right on the home screen to open Google's Discover feed.
+- **Notes page:** swipe right on the home screen to slide over to your notes. Duet fills the
+  page from the notes or AI app you choose (Keep, OneNote, Notion, Gemini, ChatGPT…): its
+  widgets show your notes, lists or recent chats, and its quick actions ("New note", "Voice
+  note") sit at the top. Swipe left or press Back to return.
 - **Desktop mode (experimental):** plug a monitor, TV or display glasses into the USB-C port and Duet puts a
   desktop on it: a taskbar (Start menu with search, pinned and open apps, clock), your
   favorites as desktop shortcuts, and apps in windows. The Duo becomes the touchpad (see below).

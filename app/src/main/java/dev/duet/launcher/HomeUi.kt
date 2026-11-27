@@ -197,7 +197,7 @@ fun LauncherRoot(activity: MainActivity) {
       }
         FloatingClock(activity, clockAnchor)
         if (ui.pickerOpen) WidgetPicker(activity) { ui.pickerOpen = false }
-        if (ui.voiceChat) VoiceChatPanel { ui.voiceChat = false }
+        NotesDialogs(activity)
     }
     }
 }
@@ -460,7 +460,7 @@ private fun HomeColumn(
     clockAlpha: Float = 1f,
 ) {
     val prefs = DuetApp.instance.prefs
-    FeedSwipe(enabled = prefs.googleFeed && showHeader && !activity.ui.editWidgets) {
+    NotesSwipe(activity, enabled = prefs.notesPage && showHeader && !activity.ui.editWidgets) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxWidth()

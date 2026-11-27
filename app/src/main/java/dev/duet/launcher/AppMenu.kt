@@ -307,7 +307,7 @@ private fun HideGlyph(c: Color) {
 }
 
 /** The app's launcher shortcuts (Duet is the home app, so it may show and start them), with icons. */
-private fun appShortcuts(ctx: android.content.Context, app: AppInfo): List<Pair<ShortcutInfo, ImageBitmap?>> {
+internal fun appShortcuts(ctx: android.content.Context, app: AppInfo): List<Pair<ShortcutInfo, ImageBitmap?>> {
     val la = ctx.getSystemService(LauncherApps::class.java)
     if (!la.hasShortcutHostPermission()) return emptyList()
     val q = LauncherApps.ShortcutQuery()

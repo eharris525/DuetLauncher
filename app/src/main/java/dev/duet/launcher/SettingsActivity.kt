@@ -132,7 +132,7 @@ private fun SettingsScreen(activity: SettingsActivity) {
     var appPickerFor by remember { mutableStateOf<String?>(null) }
     var aiDialog by remember { mutableStateOf(false) }
     var styleDialog by remember { mutableStateOf(false) }
-    var keyDialog by remember { mutableStateOf(false) }
+    var notesDialog by remember { mutableStateOf(false) }
     var iconStyleDialog by remember { mutableStateOf(false) }
     var settingWallpaper by remember { mutableStateOf<DuetWallpaper?>(null) }
     val scope = rememberCoroutineScope()
@@ -314,12 +314,10 @@ private fun SettingsScreen(activity: SettingsActivity) {
             item { Section("AI button") }
             item { SwitchRow("Show the AI button", prefs.aiButton, "On the clock. Tap it to start a voice chat") { prefs.aiButton = it } }
             if (prefs.aiButton) item { ActionRow("AI app", Assistant.labelOf(ctx, prefs.aiApp)) { aiDialog = true } }
-            if (prefs.aiButton && prefs.aiApp == Assistant.IN_DUET) item {
-                ActionRow("Claude API key", if (prefs.claudeKey.isBlank()) "Needed for voice chat on the home screen. Get one at console.anthropic.com" else "Set · ••••" + prefs.claudeKey.takeLast(4)) { keyDialog = true }
-            }
 
-            item { Section("Google feed") }
-            item { SwitchRow("Swipe right for the Google feed", prefs.googleFeed, "Swipe right on the home screen to open Google Discover (needs the Google app)") { prefs.googleFeed = it } }
+            item { Section("Notes page") }
+            item { SwitchRow("Swipe right for notes", prefs.notesPage, "Swipe right on the home screen to slide over to your notes") { prefs.notesPage = it } }
+            if (prefs.notesPage) item { ActionRow("Notes app", NotesPage.appLabel(ctx, prefs.notesApp)) { notesDialog = true } }
 
             item { Section("Widgets") }
             item {
@@ -530,26 +528,7 @@ private fun SettingsScreen(activity: SettingsActivity) {
         )
     }
 
-    if (keyDialog) {
-        var key by remember { mutableStateOf(prefs.claudeKey) }
-        AlertDialog(
-            onDismissRequest = { keyDialog = false },
-            confirmButton = { TextButton(onClick = { prefs.claudeKey = key.trim(); keyDialog = false }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { keyDialog = false }) { Text("Cancel") } },
-            title = { Text("Claude API key") },
-            text = {
-                Column {
-                    Text(
-                        "Voice chat on the home screen talks to Claude with your own API key from console.anthropic.com " +
-                            "(usage is billed to that account). The key is stored only on this phone.",
-                        fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(bottom = 10.dp),
-                    )
-                    OutlinedTextField(key, { key = it }, singleLine = true, placeholder = { Text("sk-ant-…") },
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-                }
-            },
-        )
-    }
+    if (notesDialog) NotesAppPicker(onDismiss = { notesDialog = false })
 
     if (aiDialog) {
         val choices = remember { Assistant.installed(ctx) }
@@ -564,12 +543,6 @@ private fun SettingsScreen(activity: SettingsActivity) {
                             "The AI button opens this app's voice chat when it has one, and otherwise opens the app.",
                             fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(bottom = 8.dp),
                         )
-                    }
-                    item {
-                        PackChoice("Claude, right on the home screen (voice chat in Duet, needs an API key)", prefs.aiApp == Assistant.IN_DUET) {
-                            prefs.aiApp = Assistant.IN_DUET; aiDialog = false
-                            if (prefs.claudeKey.isBlank()) keyDialog = true
-                        }
                     }
                     item { PackChoice("Default assistant (the phone's)", prefs.aiApp.isEmpty()) { prefs.aiApp = ""; aiDialog = false } }
                     items(choices, key = { it.pkg }) { c -> PackChoice(c.label, prefs.aiApp == c.pkg) { prefs.aiApp = c.pkg; aiDialog = false } }

@@ -93,7 +93,7 @@ fun WidgetColumn(activity: MainActivity, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun HostedWidget(activity: MainActivity, id: Int, modifier: Modifier) {
+internal fun HostedWidget(activity: MainActivity, id: Int, modifier: Modifier) {
     val info = remember(id) { activity.widgetManager.getAppWidgetInfo(id) }
     if (info == null) {
         Box(modifier, contentAlignment = Alignment.Center) {

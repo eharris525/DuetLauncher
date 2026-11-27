@@ -158,7 +158,7 @@ fun FloatingClock(activity: MainActivity, anchor: ClockAnchor) {
         }
     }
 
-    val alpha = presence * anchor.alpha
+    val alpha = presence * anchor.alpha * (1f - activity.ui.notesProgress)
     // Fully hidden (e.g. the app list is open): don't keep an invisible clock catching taps.
     if (!placed || alpha < 0.01f) return
     Box(
@@ -245,9 +245,7 @@ private fun AiButton(activity: MainActivity) {
         Modifier.size(46.dp).clip(CircleShape).glass(CircleShape, strength = 0.8f)
             .combinedClickable(
                 onClick = {
-                    val app = DuetApp.instance.prefs.aiApp
-                    if (app == Assistant.IN_DUET) activity.startVoiceChat()
-                    else Assistant.startVoice(ctx, app, ScreenCoverage.tapTarget())
+                    Assistant.startVoice(ctx, DuetApp.instance.prefs.aiApp, ScreenCoverage.tapTarget())
                 },
                 onLongClick = { activity.openSettings() },
             ),

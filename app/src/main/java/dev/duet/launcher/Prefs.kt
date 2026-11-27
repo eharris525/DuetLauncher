@@ -89,10 +89,18 @@ class Prefs(context: Context) {
     /** The AI button on the clock, and the AI app it talks to ("" = the default assistant). */
     var aiButton by bool("ai_button", true)
     var aiApp by string("ai_app", "")
-    /** Anthropic API key for the voice chat built into Duet (stays on the phone). */
-    var claudeKey by string("claude_key", "")
-    /** Swipe right on the home/widgets screen to open the Google feed. */
-    var googleFeed by bool("google_feed", true)
+    /** Swipe right on the home/widgets screen to slide over to the notes page. */
+    var notesPage by bool("notes_page", true)
+    /** The app the notes page pulls from (its widgets and shortcuts); "" until chosen. */
+    var notesApp by string("notes_app", "")
+    private var notesWidgetsRaw by string("notes_widgets", "")
+    /** Widgets on the notes page, as "id:heightDp". */
+    var notesWidgets: List<WidgetEntry>
+        get() = notesWidgetsRaw.split(',').mapNotNull { part ->
+            val p = part.split(':'); val id = p.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
+            WidgetEntry(id, p.getOrNull(1)?.toIntOrNull() ?: 260)
+        }
+        set(v) { notesWidgetsRaw = v.joinToString(",") { "${it.id}:${it.heightDp}" } }
     private var dualLayoutName by string("dual_layout", DualLayout.HOME_AND_LIST.name)
     private var favoritesRaw by string("favorites", "")
     private var hiddenRaw by string("hidden", "")
