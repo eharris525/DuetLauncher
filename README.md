@@ -38,10 +38,12 @@ A minimal, list-based Android home screen built for the Surface Duo 2's two scre
 - **AI button:** the sparkle on the clock starts a voice chat with the AI app you choose
   (Gemini, ChatGPT, Copilot…), or the phone's default assistant.
 - **Music widget:** shows what's playing, with controls and a seek bar.
-- **Notes page:** swipe right on the home screen to slide over to your notes. Duet fills the
-  page from the notes or AI app you choose (Keep, OneNote, Notion, Gemini, ChatGPT…): its
-  widgets show your notes, lists or recent chats, and its quick actions ("New note", "Voice
-  note") sit at the top. Swipe left or press Back to return.
+- **Notes page:** swipe right on the home screen to slide over to your notes. It holds Duet
+  Notes, Duet's own notes, and can also show the widgets and quick actions of a notes or AI app
+  you choose (Keep, OneNote, Notion, Claude, Gemini…). Swipe left or press Back to return.
+- **Duet Notes:** write notes on the notes page, share any text to "Duet Notes" from the Share
+  menu, or copy a reply in Claude and come back home: it's saved as a note automatically
+  (Settings → Notes page → Save copies from, to add other apps).
 - **Desktop mode (experimental):** plug a monitor, TV or display glasses into the USB-C port and Duet puts a
   desktop on it: a taskbar (Start menu with search, pinned and open apps, clock), your
   favorites as desktop shortcuts, and apps in windows. The Duo becomes the touchpad (see below).

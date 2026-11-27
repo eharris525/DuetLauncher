@@ -319,6 +319,25 @@ internal fun appShortcuts(ctx: android.content.Context, app: AppInfo): List<Pair
         .sortedWith(compareBy({ !it.isDeclaredInManifest }, { it.rank }))
     val density = ctx.resources.displayMetrics.densityDpi
     return list.take(4).map { s ->
-        s to runCatching { la.getShortcutIconDrawable(s, density)?.toBitmap(72, 72)?.asImageBitmap() }.getOrNull()
+        s to runCatching { la.getShortcutIconDrawable(s, density)?.let { shortcutGlyph(it) }?.asImageBitmap() }.getOrNull()
     }
+}
+
+/**
+ * A shortcut's icon as a white symbol. Most are adaptive icons whose symbol sits on a white or
+ * coloured plate; on Duet's dark chips just the symbol reads best.
+ */
+private fun shortcutGlyph(d: android.graphics.drawable.Drawable): android.graphics.Bitmap? {
+    val size = 72
+    val bmp = d.toBitmap(size, size).copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+    // Strip the plate, keep the symbol (same method as the generated icon styles).
+    IconStyle.isolate(bmp)
+    val out = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    android.graphics.Canvas(out).drawBitmap(bmp, 0f, 0f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        colorFilter = android.graphics.PorterDuffColorFilter(android.graphics.Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN)
+    })
+    // Nothing left, or nearly all of it: no clear symbol; the chip shows a dot instead.
+    val px = IntArray(size * size); out.getPixels(px, 0, size, 0, 0, size, size)
+    val solid = px.count { android.graphics.Color.alpha(it) > 128 }
+    return out.takeIf { solid in (size * size / 60)..(size * size * 6 / 10) }
 }

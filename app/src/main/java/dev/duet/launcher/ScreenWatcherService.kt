@@ -37,8 +37,10 @@ class ScreenWatcherService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         when (event?.eventType) {
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
-            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> scheduleUpdate()
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> scheduleUpdate()
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> { ClipCapture.onEvent(event); scheduleUpdate() }
+            // Only used to tell when something was copied in Claude (see ClipCapture).
+            AccessibilityEvent.TYPE_VIEW_CLICKED, AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED -> ClipCapture.onEvent(event)
         }
     }
 

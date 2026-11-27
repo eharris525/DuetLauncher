@@ -37,6 +37,8 @@ class UiState {
      */
     var notesChoosing by mutableStateOf(false)
     var notesAdding by mutableStateOf(false)
+    /** The Duet Notes note open in the editor, if any. */
+    var editingNote by mutableStateOf<Long?>(null)
     /** How far the notes page is slid in, 0..1 (the floating clock fades with it). */
     var notesProgress by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** Id of the built-in widget whose settings are open, or null. */
@@ -159,6 +161,12 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         runCatching { widgetHost.stopListening() }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Back on the home screen: the one moment Android lets the launcher read the clipboard.
+        if (hasFocus) ClipCapture.check(this)
     }
 
     override fun onNewIntent(intent: Intent) {

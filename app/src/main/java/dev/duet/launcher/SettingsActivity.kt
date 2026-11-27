@@ -133,6 +133,7 @@ private fun SettingsScreen(activity: SettingsActivity) {
     var aiDialog by remember { mutableStateOf(false) }
     var styleDialog by remember { mutableStateOf(false) }
     var notesDialog by remember { mutableStateOf(false) }
+    var autoSaveDialog by remember { mutableStateOf(false) }
     var iconStyleDialog by remember { mutableStateOf(false) }
     var settingWallpaper by remember { mutableStateOf<DuetWallpaper?>(null) }
     val scope = rememberCoroutineScope()
@@ -318,6 +319,10 @@ private fun SettingsScreen(activity: SettingsActivity) {
             item { Section("Notes page") }
             item { SwitchRow("Swipe right for notes", prefs.notesPage, "Swipe right on the home screen to slide over to your notes") { prefs.notesPage = it } }
             if (prefs.notesPage) item { ActionRow("Notes app", NotesPage.appLabel(ctx, prefs.notesApp)) { notesDialog = true } }
+            item { SwitchRow("Save copies from Claude", prefs.autoSaveCopies, "Copy a reply in Claude, come back home, and it's saved to Duet Notes") { prefs.autoSaveCopies = it } }
+            if (prefs.autoSaveCopies) item {
+                ActionRow("Save copies from", prefs.autoSaveApps.joinToString { NotesPage.appLabel(ctx, it) }.ifEmpty { "No apps" }) { autoSaveDialog = true }
+            }
 
             item { Section("Widgets") }
             item {
@@ -529,6 +534,37 @@ private fun SettingsScreen(activity: SettingsActivity) {
     }
 
     if (notesDialog) NotesAppPicker(onDismiss = { notesDialog = false })
+
+    if (autoSaveDialog) {
+        val apps = remember(repo.all) { repo.all.distinctBy { it.component.packageName }.sortedByDescending { it.component.packageName in prefs.autoSaveApps } }
+        AlertDialog(
+            onDismissRequest = { autoSaveDialog = false },
+            confirmButton = { TextButton(onClick = { autoSaveDialog = false }) { Text("Done") } },
+            title = { Text("Save copies from") },
+            text = {
+                LazyColumn {
+                    item {
+                        Text("Text you copy in these apps is saved to Duet Notes when you return to the home screen.",
+                            fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    items(apps, key = { it.key }) { app ->
+                        val pkg = app.component.packageName
+                        val on = pkg in prefs.autoSaveApps
+                        Row(
+                            Modifier.fillMaxWidth().clickable { prefs.autoSaveApps = if (on) prefs.autoSaveApps - pkg else prefs.autoSaveApps + pkg }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = on, onCheckedChange = null)
+                            Spacer(Modifier.width(8.dp))
+                            AppIcon(app, 28)
+                            Spacer(Modifier.width(12.dp))
+                            Text(app.label)
+                        }
+                    }
+                }
+            },
+        )
+    }
 
     if (aiDialog) {
         val choices = remember { Assistant.installed(ctx) }

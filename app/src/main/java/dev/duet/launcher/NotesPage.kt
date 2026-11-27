@@ -90,7 +90,7 @@ object NotesPage {
     data class Choice(val pkg: String, val label: String, val widgets: Int)
 
     fun appLabel(ctx: Context, pkg: String): String =
-        if (pkg.isEmpty()) "Not chosen" else runCatching {
+        if (pkg.isEmpty()) "Duet Notes" else runCatching {
             ctx.packageManager.let { it.getApplicationLabel(it.getApplicationInfo(pkg, 0)).toString() }
         }.getOrDefault(pkg)
 
@@ -189,6 +189,9 @@ private fun NotesPageContent(activity: MainActivity) {
     val prefs = DuetApp.instance.prefs
     val ctx = LocalContext.current
     val pkg = prefs.notesApp
+    // Duet's own notes unless another app was chosen (they still show under its widgets).
+    if (pkg.isEmpty()) { DuetNotesPage(activity); return }
+    val open = activity.ui.editingNote?.let { NotesStore.get(it) }
     val app = remember(pkg) { DuetApp.instance.apps.all.firstOrNull { it.component.packageName == pkg } }
     val ui = activity.ui
     var editing by remember { mutableStateOf(false) }
@@ -223,6 +226,10 @@ private fun NotesPageContent(activity: MainActivity) {
                 }
             }
 
+            if (open != null) {
+                NoteEditor(activity, open)
+                return@Column
+            }
             if (app == null) {
                 EmptyChooser { ui.notesChoosing = true }
                 return@Column
@@ -284,6 +291,17 @@ private fun NotesPageContent(activity: MainActivity) {
                         }
                     }
                 }
+                // Duet Notes: what you've shared here or copied in Claude.
+                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Duet Notes", style = OnWallpaper, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    NotePill("+ New", tint, filled = true) { ui.editingNote = NotesStore.newBlank().id }
+                }
+                val notes = NotesStore.notes
+                if (notes.isEmpty()) Text(
+                    "Share text to \"Duet Notes\", or copy a reply in Claude and come back home, and it lands here.",
+                    color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp,
+                )
+                notes.forEach { n -> key("note-${n.id}") { NoteCard(n) { ui.editingNote = n.id } } }
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -342,6 +360,29 @@ fun NotesAppPicker(onDismiss: () -> Unit, onPicked: (String) -> Unit = {}) {
                 item {
                     Text("The notes page shows this app's widgets and quick actions.", fontSize = 13.sp,
                         color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(bottom = 8.dp))
+                }
+                item(key = "duet") {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                            if (prefs.notesApp.isNotEmpty()) {
+                                (ctx as? MainActivity)?.let { a -> prefs.notesWidgets.forEach { a.removeWidget(it.id) } }
+                                    ?: run { prefs.notesWidgets = emptyList() }
+                                prefs.notesApp = ""
+                            }
+                            onDismiss()
+                        }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(accent), contentAlignment = Alignment.Center) {
+                            Text("✎", color = Color(0xFF101216), fontSize = 17.sp)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Duet Notes", fontWeight = if (prefs.notesApp.isEmpty()) FontWeight.SemiBold else FontWeight.Normal)
+                            Text("Built in. Saves what you share, and copies from Claude", fontSize = 12.sp, color = Color.White.copy(alpha = 0.55f))
+                        }
+                        if (prefs.notesApp.isEmpty()) Text("✓", color = accent, fontSize = 18.sp)
+                    }
                 }
                 items(choices, key = { it.pkg }) { c ->
                     val app = remember(c.pkg) { DuetApp.instance.apps.all.firstOrNull { it.component.packageName == c.pkg } }

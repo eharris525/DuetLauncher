@@ -91,7 +91,15 @@ class Prefs(context: Context) {
     var aiApp by string("ai_app", "")
     /** Swipe right on the home/widgets screen to slide over to the notes page. */
     var notesPage by bool("notes_page", true)
-    /** The app the notes page pulls from (its widgets and shortcuts); "" until chosen. */
+    /** Save text copied in [autoSaveApps] as Duet Notes automatically. */
+    var autoSaveCopies by bool("autosave_copies", true)
+    private var autoSaveAppsRaw by string("autosave_apps", "com.anthropic.claude")
+    var autoSaveApps: Set<String>
+        get() = autoSaveAppsRaw.split('\n').filter { it.isNotBlank() }.toSet()
+        set(v) { autoSaveAppsRaw = v.joinToString("\n") }
+    /** The clipboard item last looked at, so it isn't saved twice. */
+    var lastClipKey by string("last_clip", "")
+    /** The app the notes page pulls from (its widgets and shortcuts); "" = Duet Notes. */
     var notesApp by string("notes_app", "")
     private var notesWidgetsRaw by string("notes_widgets", "")
     /** Widgets on the notes page, as "id:heightDp". */
