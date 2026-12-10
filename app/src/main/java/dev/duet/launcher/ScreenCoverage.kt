@@ -84,9 +84,10 @@ object ScreenCoverage {
 
     /**
      * Where a tapped app goes: the left (top) screen when both are free; next to an app that's
-     * already open otherwise, so two apps sit side by side.
+     * already open otherwise, so two apps sit side by side. On a Pixel Fold a tap opens the app
+     * full screen ([Covered.NONE]); only a swipe puts it on one side.
      */
-    fun tapTarget(): Covered = when (covered) {
+    fun tapTarget(): Covered = if (isFold) Covered.NONE else when (covered) {
         Covered.FIRST -> Covered.SECOND
         Covered.SECOND -> Covered.FIRST
         Covered.NONE -> Covered.FIRST
@@ -105,7 +106,29 @@ object ScreenCoverage {
     fun launchOptions(target: Covered): android.os.Bundle? {
         val bounds = boundsOf(target)
         noteLaunch(target.takeIf { bounds != null })
-        return bounds?.let { android.app.ActivityOptions.makeBasic().setLaunchBounds(it).toBundle() }
+        if (bounds == null) {
+            // Fold: full screen, even if the app is currently a half-screen window.
+            return if (isFold) android.app.ActivityOptions.makeBasic().also { setWindowingMode(it, 1 /* FULLSCREEN */) }.toBundle() else null
+        }
+        val opts = android.app.ActivityOptions.makeBasic().setLaunchBounds(bounds)
+        if (isFold) setWindowingMode(opts, 5 /* FREEFORM */)
+        return opts.toBundle()
+    }
+
+    /** Spanned on a foldable with a zero-width crease (Pixel Fold) rather than a Duo hinge. */
+    private val isFold: Boolean get() = geometry?.hinge?.isEmpty == true
+
+    /**
+     * A foldable with a zero-width crease (Pixel Fold) has one fullscreen display, where launch
+     * bounds are ignored unless the window is freeform. Needs the developer settings
+     * enable_freeform_support=1 and hidden_api_policy=1 (setLaunchWindowingMode is hidden).
+     */
+    private fun setWindowingMode(opts: android.app.ActivityOptions, mode: Int) {
+        runCatching {
+            android.app.ActivityOptions::class.java
+                .getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
+                .invoke(opts, mode)
+        }
     }
 
     // --- Heuristic source -------------------------------------------------------------

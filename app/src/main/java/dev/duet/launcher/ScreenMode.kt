@@ -28,6 +28,7 @@ import androidx.window.layout.WindowInfoTracker
 /**
  * What the launcher window currently covers.
  *
+ * On a Pixel Fold the inner screen is split at the crease the same way (see below).
  * On the Surface Duo / Duo 2, the window reports a separating hinge FoldingFeature only
  * while it is spanned across both screens. With the device folded back (one screen
  * active), or the launcher sitting on just one screen, there is no separating fold, so
@@ -44,10 +45,10 @@ sealed interface ScreenMode {
 fun rememberScreenMode(activity: Activity): ScreenMode {
     val flow = remember(activity) { WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity) }
     val info by flow.collectAsStateWithLifecycle(initialValue = null)
-    val fold = info?.displayFeatures
-        ?.filterIsInstance<FoldingFeature>()
-        ?.firstOrNull { it.isSeparating }
-        ?: return ScreenMode.Single
+    // The Duo's hinge is always separating. A Pixel Fold's crease has zero width and is only
+    // "separating" when half-open, but lying flat it should still act as two screens.
+    val folds = info?.displayFeatures?.filterIsInstance<FoldingFeature>().orEmpty()
+    val fold = folds.firstOrNull { it.isSeparating } ?: folds.firstOrNull() ?: return ScreenMode.Single
     return ScreenMode.Dual(
         hinge = fold.bounds,
         sideBySide = fold.orientation == FoldingFeature.Orientation.VERTICAL,
