@@ -221,7 +221,7 @@ private fun SettingsScreen(activity: SettingsActivity) {
             item { SwitchRow("Alphabet bar on the right", prefs.railOnRight) { prefs.railOnRight = it } }
             item { SwitchRow("Slide on either side", prefs.railBothSides, "Drag along the other edge too; the bar itself only shows on one side") { prefs.railBothSides = it } }
             item { SwitchRow("Compact alphabet bar", prefs.compactRail, "Bottom half of the screen, for one-handed use") { prefs.compactRail = it } }
-            item { SwitchRow("Show widgets in single-screen mode", prefs.widgetsInSingle) { prefs.widgetsInSingle = it } }
+            item { SwitchRow("Widgets page in single-screen mode", prefs.widgetsInSingle, "Swipe right from home for your widgets. Off: no widgets on one screen, and notes are one swipe away") { prefs.widgetsInSingle = it } }
             item { Text("When spanned across both screens", fontSize = 14.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(top = 12.dp)) }
             items(DualLayout.entries) { layout ->
                 Row(
@@ -317,7 +317,7 @@ private fun SettingsScreen(activity: SettingsActivity) {
             if (prefs.aiButton) item { ActionRow("AI app", Assistant.labelOf(ctx, prefs.aiApp)) { aiDialog = true } }
 
             item { Section("Notes page") }
-            item { SwitchRow("Swipe right for notes", prefs.notesPage, "Swipe right on the home screen to slide over to your notes") { prefs.notesPage = it } }
+            item { SwitchRow("Show the notes page", prefs.notesPage, if (prefs.notesPage) "Swipe right from home for your notes (on one screen, after the widgets page). Turn off to remove it" else "Off: swiping right won't open notes") { prefs.notesPage = it } }
             if (prefs.notesPage) item { ActionRow("Notes app", NotesPage.appLabel(ctx, prefs.notesApp)) { notesDialog = true } }
             item { SwitchRow("Save copies from Claude", prefs.autoSaveCopies, "Copy a reply in Claude, come back home, and it's saved to Duet Notes") { prefs.autoSaveCopies = it } }
             if (prefs.autoSaveCopies) item {

@@ -6,8 +6,9 @@ A minimal, list-based Android home screen built for the Surface Duo 2's two scre
 - **Single vs. dual detection:** Jetpack WindowManager reports the hinge as a separating
   `FoldingFeature` only when the window spans both screens. With no fold present
   (folded back, or on one screen) the app uses the single-screen layout. See `ScreenMode.kt`.
-- **Single screen:** clock, optional widgets, favorites, and an A–Z bar along the edge.
-  Touch or drag the bar to open the full list at that letter.
+- **Single screen:** clock, favorites, and an A–Z bar along the edge. Touch or drag the bar
+  to open the full list at that letter. Swipe right for your widgets page, and again for the
+  notes page; either page can be turned off in Settings.
 - **Spanned:** two layouts (Settings → Layout), optional swap, panes kept clear of the hinge.
 - **Icon packs:** any ADW / Nova / Apex-style pack (`appfilter.xml`). Apps the pack
   doesn't cover fall back to system icons.
@@ -21,6 +22,9 @@ A minimal, list-based Android home screen built for the Surface Duo 2's two scre
 - **Apps on one screen:** when an app opens on one screen, the launcher switches to its
   single-screen layout on the other. The clock, favorites, alphabet bar, action button and
   widgets glide to their new spots.
+- **Pixel Fold:** opened flat, the Fold gets the two-screen layout. Tapping an app opens it full
+  screen; swiping it (or "open on left/right" in its menu) puts it on one half. Needs
+  freeform windows enabled via adb (see Install).
 - **Swipe to pick a screen:** swipe an app left or right to open it on that screen
   (Settings → Apps on one screen).
 - **Alphabet bar from either edge:** the bar shows on one side, and you can slide along the
@@ -38,7 +42,8 @@ A minimal, list-based Android home screen built for the Surface Duo 2's two scre
 - **AI button:** the sparkle on the clock starts a voice chat with the AI app you choose
   (Gemini, ChatGPT, Copilot…), or the phone's default assistant.
 - **Music widget:** shows what's playing, with controls and a seek bar.
-- **Notes page:** swipe right on the home screen to slide over to your notes. It holds Duet
+- **Notes page:** swipe right on the home screen to slide over to your notes (on one screen,
+  it comes after the widgets page). It holds Duet
   Notes, Duet's own notes, and can also show the widgets and quick actions of a notes or AI app
   you choose (Keep, OneNote, Notion, Claude, Gemini…). Swipe left or press Back to return.
 - **Duet Notes:** write notes on the notes page, share any text to "Duet Notes" from the Share
@@ -94,3 +99,11 @@ Download `DuetLauncher.apk` from the latest GitHub release and open it on the Du
     adb install -r app/build/outputs/apk/debug/app-debug.apk
 Then open "Duet Settings" → *Set as default home app*. To span, drag the home screen
 onto the hinge like any other app.
+
+## Pixel Fold
+The Fold's own launcher can't put apps on half the screen from outside, so Duet uses freeform
+windows. Turn them on once over adb (no reboot needed):
+
+    adb shell settings put global enable_freeform_support 1
+    adb shell settings put global force_resizable_activities 1
+    adb shell settings put global hidden_api_policy 1

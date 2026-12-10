@@ -29,8 +29,8 @@ class UiState {
     var query by mutableStateOf("")
     var editWidgets by mutableStateOf(false)
     var pickerOpen by mutableStateOf(false)
-    /** The notes page is slid over the home screen. */
-    var notesOpen by mutableStateOf(false)
+    /** Key of the page slid over the home screen ("widgets", "notes"), or null for home. */
+    var homePage by mutableStateOf<String?>(null)
     /**
      * Notes page dialogs: choosing its app, and adding one of that app's widgets. Kept here (and
      * drawn at the root) because opening a dialog can briefly re-arrange the home layout.
@@ -39,7 +39,7 @@ class UiState {
     var notesAdding by mutableStateOf(false)
     /** The Duet Notes note open in the editor, if any. */
     var editingNote by mutableStateOf<Long?>(null)
-    /** How far the notes page is slid in, 0..1 (the floating clock fades with it). */
+    /** How far the first page (widgets or notes) is slid in, 0..1 (the floating clock fades with it). */
     var notesProgress by androidx.compose.runtime.mutableFloatStateOf(0f)
     /** Id of the built-in widget whose settings are open, or null. */
     var configureWidget by mutableStateOf<Int?>(null)
@@ -51,7 +51,7 @@ class UiState {
         query = ""
         editWidgets = false
         pickerOpen = false
-        notesOpen = false
+        homePage = null
     }
 }
 

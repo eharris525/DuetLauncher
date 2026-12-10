@@ -48,6 +48,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -152,7 +154,7 @@ fun LauncherRoot(activity: MainActivity) {
     }
     val covered = if (prefs.followUncoveredScreen) ScreenCoverage.covered else Covered.NONE
     val single: @Composable () -> Unit = {
-        AppsPane(activity, visible, favorites, alwaysList = false, showHeader = true, showWidgets = prefs.widgetsInSingle)
+        AppsPane(activity, visible, favorites, alwaysList = false, showHeader = true, showWidgets = false, widgetsPage = prefs.widgetsInSingle)
     }
 
     // When the arrangement changes (one screen <-> two, which screen, layout choice), let the
@@ -211,6 +213,7 @@ private fun AppsPane(
     alwaysList: Boolean,
     showHeader: Boolean,
     showWidgets: Boolean,
+    widgetsPage: Boolean = false,
 ) {
     val prefs = DuetApp.instance.prefs
     val ui = activity.ui
@@ -279,7 +282,7 @@ private fun AppsPane(
             // Home stays composed (just invisible) so hosted widgets aren't torn down each time the list opens.
             if (!alwaysList) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = homeAlpha }) {
-                    HomeColumn(activity, favorites, showHeader, showWidgets, clockAlpha = homeAlpha)
+                    HomeColumn(activity, favorites, showHeader, showWidgets, widgetsPage = widgetsPage, clockAlpha = homeAlpha)
                 }
             }
             // While scrubbing, darken what's behind the list so the apps stand out.
@@ -450,6 +453,40 @@ private class RailFollower(private val state: LazyListState) {
     private companion object { const val FOLLOW_TAU_MS = 55f }
 }
 
+/** The single-screen widgets page: the user's widgets on their own, one swipe right of home. */
+@Composable
+private fun WidgetsPage(activity: MainActivity) {
+    val prefs = DuetApp.instance.prefs
+    val ui = activity.ui
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xE6101114), Color(0xCC101114))))) {
+        Column(
+            Modifier.fillMaxSize()
+                .windowInsetsPadding(WindowInsets.systemBars)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+        ) {
+            if (prefs.widgets.isEmpty() && !ui.editWidgets) {
+                Text("No widgets yet.", style = OnWallpaper, fontSize = 17.sp, color = Color.White.copy(alpha = 0.85f))
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FilledTonalButton(onClick = { ui.editWidgets = true; ui.pickerOpen = true }) { Text("Add widget") }
+                    // For people who'd rather reach notes in one swipe: drop this page.
+                    OutlinedButton(onClick = { prefs.widgetsInSingle = false; ui.homePage = null }) {
+                        Text("Turn off this page", color = Color.White)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "You can turn it back on in Settings → Widgets page in single-screen mode.",
+                    style = OnWallpaper, fontSize = 13.sp, color = Color.White.copy(alpha = 0.6f),
+                )
+            } else {
+                WidgetColumn(activity)
+            }
+        }
+    }
+}
+
 /** Clock, widgets and the favorites list — the "home" half of the launcher. */
 @Composable
 private fun HomeColumn(
@@ -457,10 +494,19 @@ private fun HomeColumn(
     favorites: List<AppInfo>,
     showHeader: Boolean,
     showWidgets: Boolean,
+    widgetsPage: Boolean = false,
     clockAlpha: Float = 1f,
 ) {
     val prefs = DuetApp.instance.prefs
-    NotesSwipe(activity, enabled = prefs.notesPage && showHeader && !activity.ui.editWidgets) {
+    val ui = activity.ui
+    // Single screen: widgets get a page of their own, one swipe right of home; notes come after.
+    val pages = buildList {
+        if (showHeader && widgetsPage) add(HomePage("widgets", keepAlive = true) { WidgetsPage(activity) })
+        if (showHeader && prefs.notesPage) add(notesHomePage(activity))
+    }
+    // Editing widgets happens on their page.
+    if (widgetsPage && showHeader) LaunchedEffect(ui.editWidgets) { if (ui.editWidgets) ui.homePage = "widgets" }
+    HomePager(activity, pages, gestures = !ui.editWidgets) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxWidth()

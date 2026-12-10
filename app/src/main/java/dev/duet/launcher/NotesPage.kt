@@ -111,36 +111,46 @@ object NotesPage {
     }
 }
 
+/** A page that slides in from the left of the home screen. */
+class HomePage(
+    val key: String,
+    /** Stay composed while hidden (hosted widgets would otherwise be torn down each time). */
+    val keepAlive: Boolean = false,
+    val content: @Composable () -> Unit,
+)
+
 /**
- * Wraps the home screen: swipe right to slide the notes page in from the left, swipe left
- * (or Back) to put it away. While closed, things inside (app rows, widgets) get first go at a
- * sideways swipe; while open, the page takes sideways swipes even over its widgets.
+ * Wraps the home screen: each swipe right slides the next page in from the left (in single-screen
+ * mode: widgets, then notes), each swipe left (or Back) goes back one. On home, things inside (app
+ * rows, widgets) get first go at a sideways swipe; on a page, the pager takes sideways swipes even
+ * over its widgets. [gestures] off keeps the current page but ignores swipes (editing widgets).
  */
 @Composable
-fun NotesSwipe(activity: MainActivity, enabled: Boolean, content: @Composable BoxScope.() -> Unit) {
-    if (!enabled) { Box(content = content); return }
+fun HomePager(activity: MainActivity, pages: List<HomePage>, gestures: Boolean = true, content: @Composable BoxScope.() -> Unit) {
+    if (pages.isEmpty()) { Box(content = content); return }
     val ui = activity.ui
     val scope = rememberCoroutineScope()
     val slop = LocalViewConfiguration.current.touchSlop
+    val last = pages.size
+    // Which page is showing, by key, so a layout change (single <-> dual) can't land on the wrong one.
+    val page = (pages.indexOfFirst { it.key == ui.homePage } + 1).coerceIn(0, last)
+    val springSpec = spring<Float>(dampingRatio = 0.9f, stiffness = 420f)
+    fun go(to: Int) { ui.homePage = if (to <= 0) null else pages[to.coerceAtMost(last) - 1].key }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val pos = remember { Animatable(if (ui.notesOpen) 1f else 0f) }
-        LaunchedEffect(ui.notesOpen) { pos.animateTo(if (ui.notesOpen) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
-        LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { pos.value }.collect { ui.notesProgress = it } }
+        val pos = remember { Animatable(page.toFloat()) }
+        LaunchedEffect(page) { pos.animateTo(page.toFloat(), springSpec) }
+        LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { pos.value }.collect { ui.notesProgress = it.coerceAtMost(1f) } }
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ui.notesProgress = 0f } }
-        BackHandler(ui.notesOpen) { ui.notesOpen = false }
-
-        fun settle(velocityOpen: Boolean?) {
-            val open = velocityOpen ?: if (ui.notesOpen) pos.value > 0.7f else pos.value > 0.3f
-            if (open == ui.notesOpen) scope.launch { pos.animateTo(if (open) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
-            else ui.notesOpen = open
-        }
+        BackHandler(page > 0 && gestures) { go(page - 1) } // while editing, Back ends the edit first
 
         Box(
             // Clipped: on a spanned Duo the sliding home pane mustn't spill onto the other screen.
-            Modifier.fillMaxSize().clipToBounds().pointerInput(Unit) {
+            Modifier.fillMaxSize().clipToBounds().pointerInput(pages.map { it.key }, gestures) {
+                if (!gestures) return@pointerInput
                 awaitEachGesture {
-                    val pass = if (ui.notesOpen) PointerEventPass.Initial else PointerEventPass.Main
+                    val at = (pages.indexOfFirst { it.key == ui.homePage } + 1).coerceIn(0, last)
+                    val pass = if (at > 0) PointerEventPass.Initial else PointerEventPass.Main
                     val down = awaitFirstDown(requireUnconsumed = false, pass = pass)
                     var total = Offset.Zero
                     var dragging = false
@@ -151,37 +161,60 @@ fun NotesSwipe(activity: MainActivity, enabled: Boolean, content: @Composable Bo
                         if (!c.pressed) break
                         val d = c.positionChange()
                         if (!dragging) {
-                            if (!ui.notesOpen && c.isConsumed) break // something inside took it
+                            if (at == 0 && c.isConsumed) break // something inside took it
                             total += d
                             if (abs(total.y) > slop && abs(total.y) > abs(total.x)) break // vertical: not ours
                             if (abs(total.x) > slop && abs(total.x) > abs(total.y) * 1.5f) {
-                                // Closed: only a right swipe opens. Open: only a left swipe closes.
-                                if ((total.x > 0) == ui.notesOpen) break
+                                // Right goes on to the next page (if any), left goes back (if not home).
+                                if (total.x > 0 && at == last) break
+                                if (total.x < 0 && at == 0) break
                                 dragging = true
                             } else continue
                         }
                         c.consume()
                         lastDx = d.x
-                        val v = (pos.value + d.x / width).coerceIn(0f, 1f)
+                        val v = (pos.value + d.x / width).coerceIn((at - 1).coerceAtLeast(0).toFloat(), (at + 1).coerceAtMost(last).toFloat())
                         scope.launch { pos.snapTo(v) }
                     }
-                    if (dragging) settle(if (abs(lastDx) > 18f) lastDx > 0 else null)
+                    if (dragging) {
+                        val to = when {
+                            abs(lastDx) > 18f -> if (lastDx > 0) at + 1 else at - 1
+                            pos.value > at + 0.3f -> at + 1
+                            pos.value < at - 0.3f -> at - 1
+                            else -> at
+                        }.coerceIn(0, last)
+                        if (to == at) scope.launch { pos.animateTo(at.toFloat(), springSpec) } else go(to)
+                    }
                 }
             }
         ) {
-            // Home slides a little aside and dims as the page comes in.
+            // Each layer slides a little aside and dims as the one above it comes in.
+            fun covered(level: Int) = (pos.value - level).coerceIn(0f, 1f)
             Box(Modifier.fillMaxSize().graphicsLayer {
-                translationX = pos.value * width * 0.22f
-                alpha = 1f - 0.7f * pos.value
+                val k = covered(0)
+                translationX = k * width * 0.22f
+                alpha = 1f - 0.7f * k
             }, content = content)
-            if (pos.value > 0.001f) {
-                Box(Modifier.fillMaxSize().graphicsLayer { translationX = (pos.value - 1f) * width }) {
-                    NotesPageContent(activity)
+            pages.forEachIndexed { i, p ->
+                val level = i + 1
+                val showing = pos.value > level - 1 + 0.001f && pos.value < level + 1 - 0.001f
+                if (showing || p.keepAlive) {
+                    key(p.key) {
+                        Box(Modifier.fillMaxSize().graphicsLayer {
+                            if (!showing) { translationX = -width * 2; alpha = 0f; return@graphicsLayer }
+                            val k = covered(level)
+                            translationX = if (pos.value < level) (pos.value - level) * width else k * width * 0.22f
+                            alpha = 1f - 0.7f * k
+                        }) { p.content() }
+                    }
                 }
             }
         }
     }
 }
+
+/** The notes page as a [HomePager] page. */
+fun notesHomePage(activity: MainActivity) = HomePage("notes") { NotesPageContent(activity) }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
