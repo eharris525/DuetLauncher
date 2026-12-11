@@ -1,8 +1,12 @@
 package dev.duet.launcher
 
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -105,16 +109,22 @@ fun rememberScreenSwipe(enabled: Boolean, onPick: (Covered) -> Unit): ScreenSwip
         with(density) { ScreenSwipe(scope, thresholdPx = 72.dp.toPx(), maxPx = 140.dp.toPx()) }
     }
     swipe.modifier = if (!enabled) Modifier else Modifier.pointerInput(Unit) {
-        detectHorizontalDragGestures(
-            onHorizontalDrag = { change, amount ->
-                // Nothing to choose between unless the launcher spans both screens.
-                if (ScreenCoverage.geometry == null) return@detectHorizontalDragGestures
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            // Nothing to choose between unless the launcher spans both screens. Then don't even
+            // claim the swipe, so it can open the widgets / notes pages instead.
+            if (ScreenCoverage.geometry == null) return@awaitEachGesture
+            val buzz = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
                 change.consume()
-                swipe.onDrag(amount) { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
-            },
-            onDragEnd = { swipe.onEnd()?.let(pick) },
-            onDragCancel = { swipe.onEnd() },
-        )
+                swipe.onDrag(over, buzz)
+            } ?: return@awaitEachGesture
+            val finished = horizontalDrag(start.id) { change ->
+                change.consume()
+                swipe.onDrag(change.positionChange().x, buzz)
+            }
+            if (finished) swipe.onEnd()?.let(pick) else swipe.onEnd()
+        }
     }
     return swipe
 }
