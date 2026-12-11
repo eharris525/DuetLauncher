@@ -2,6 +2,9 @@
 
 package dev.duet.launcher
 
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.AlarmClock
@@ -75,7 +78,11 @@ import java.util.Locale
  */
 class ClockAnchor {
     var target by mutableStateOf(Offset.Unspecified)
+    /** The clock's natural (unscaled) size. */
     var size by mutableStateOf(IntSize.Zero)
+    /** Width the slot has to offer; on narrow phones the clock shrinks to fit it. */
+    var maxWidth by mutableIntStateOf(Int.MAX_VALUE)
+    val scale: Float get() = if (size.width <= 0) 1f else (maxWidth.toFloat() / size.width).coerceIn(0.5f, 1f)
     var slots by mutableIntStateOf(0)
     var alpha by mutableFloatStateOf(1f)
     /** Last laid-out position of each [glide]-tagged component, so its next instance can glide from there. */
@@ -100,12 +107,16 @@ fun ClockSlot(alpha: Float = 1f) {
         onDispose { anchor.slots-- }
     }
     SideEffect { anchor.alpha = alpha }
-    Box(
-        Modifier
-            .padding(top = 28.dp, bottom = 20.dp)
-            .size(with(density) { anchor.size.width.toDp() }, with(density) { anchor.size.height.toDp() })
-            .onGloballyPositioned { anchor.target = it.positionInRoot() }
-    )
+    BoxWithConstraints(Modifier.padding(top = 28.dp, bottom = 20.dp)) {
+        val max = constraints.maxWidth
+        SideEffect { anchor.maxWidth = max }
+        val k = anchor.scale
+        Box(
+            Modifier
+                .size(with(density) { (anchor.size.width * k).toDp() }, with(density) { (anchor.size.height * k).toDp() })
+                .onGloballyPositioned { anchor.target = it.positionInRoot() }
+        )
+    }
 }
 
 /** Same motion as the floating clock: critically damped, one continuous ease. */
@@ -163,6 +174,9 @@ fun FloatingClock(activity: MainActivity, anchor: ClockAnchor) {
     if (!placed || alpha < 0.01f) return
     Box(
         Modifier
+            // Measured at its natural width even when that's wider than the screen; it's
+            // scaled down to fit its slot instead of being squeezed.
+            .wrapContentSize(Alignment.TopStart, unbounded = true)
             // Translate at draw time only: moving it costs no layout pass per frame.
             .graphicsLayer {
                 translationX = position.value.x
@@ -170,7 +184,9 @@ fun FloatingClock(activity: MainActivity, anchor: ClockAnchor) {
                 this.alpha = alpha
                 // A slight lift while it travels.
                 val travel = (anchor.target - position.value).getDistance()
-                val s = 1f + (travel / 4000f).coerceAtMost(0.04f)
+                val s = (1f + (travel / 4000f).coerceAtMost(0.04f)) * anchor.scale
+                // Scaled from its top-left corner, so it stays lined up with its slot.
+                transformOrigin = TransformOrigin(0f, 0f)
                 scaleX = s; scaleY = s
             }
             .onSizeChanged { anchor.size = it }
